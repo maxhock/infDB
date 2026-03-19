@@ -12,7 +12,10 @@ def main() -> None:
     the output schema (if present), and executes the SQL directories in sequence.
     """
     # Load InfDB facade (config + logging)
-    infdb = InfDB(tool_name="infdb-basedata", config_path="configs")
+    infdb = InfDB(
+        tool_name="infdb-basedata",
+        config_path="configs/config-infdb-basedata.yml",
+    )
     ags = infdb.get_env_variable("AGS")
 
     # Logger

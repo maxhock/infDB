@@ -12,6 +12,19 @@ from typing import List
 from infdb import InfDB
 
 
+PYLOVO_PROJECT_DIR = "/app/src/pylovo"
+
+
+def _run_pylovo_module(module_name: str) -> int:
+    """Run a pylovo module inside the bundled project workspace."""
+    result = subprocess.run(
+        ["uv", "run", "python", "-m", module_name],
+        cwd=PYLOVO_PROJECT_DIR,
+        check=False,
+    )
+    return result.returncode
+
+
 def query_database(infdb: InfDB, query: str) -> str:
     """Execute a PostgreSQL query and return the result."""
     db_params = infdb.get_db_parameters_dict()
@@ -70,32 +83,33 @@ def prompt_user_selection(infdb: InfDB, available_ags: List[str]) -> str:
 
 
 def run_pylovo_setup(infdb: InfDB) -> None:
-    """Run pylovo-setup to initialize the database schema."""
+    """Run pylovo database initialization."""
     log = infdb.get_logger()
     log.info("Setting up pylovo database...")
-    os.chdir("/app/src/pylovo")
-    result = subprocess.run(["uv", "run", "--active", "pylovo-setup"], check=False)
-    if result.returncode != 0:
+    result_code = _run_pylovo_module("runme.main_constructor")
+    if result_code != 0:
         log.error("pylovo-setup failed")
         sys.exit(1)
 
 
 def run_pylovo_generate(infdb: InfDB, ags_list: str) -> None:
-    """Run pylovo-generate for the selected AGS codes."""
+    """Run pylovo generation for the selected AGS codes."""
     log = infdb.get_logger()
     log.info(f"Generating synthetic grids for AGS: {ags_list}")
-    result = subprocess.run(["uv", "run", "--active", "pylovo-generate", "--ags", ags_list], check=False)
-    if result.returncode == 0:
+    os.environ["AGS_OVERRIDE"] = ags_list
+    os.environ.pop("PLZ_OVERRIDE", None)
+    result_code = _run_pylovo_module("runme.main_generation")
+    if result_code == 0:
         log.info("Grid generation completed successfully")
     else:
         log.error("Grid generation failed")
-    sys.exit(result.returncode)
+    sys.exit(result_code)
 
 
 def main() -> None:
     """Main entry point for pylovo-generation tool."""
     # Load InfDB facade (config + logging)
-    infdb = InfDB(tool_name="pylovo-generation", config_path="configs/conf-pylovo-generation.yml")
+    infdb = InfDB(tool_name="pylovo-generation", config_path="configs/config-pylovo-generation.yml")
     # Logger
     log = infdb.get_logger()
     log.info("Starting %s tool", infdb.get_toolname())
